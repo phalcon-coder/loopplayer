@@ -1,10 +1,24 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack the project
+        run: if [ -f LoopPlayer.zip ]; then unzip -o LoopPlayer.zip -x '.github/*'; fi
+      - name: Get the Discord SDK from the "sdk" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download sdk -p discord_partner_sdk.aar -D app/libs
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: debug-keystore }
+      - run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 10000 -dname "CN=Android Debug"
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
